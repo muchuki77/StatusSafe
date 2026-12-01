@@ -2,7 +2,14 @@
 import math
 from datetime import date
 from dataclasses import dataclass, asdict
+import os
+import sys
 from typing import Any, Callable, Dict, List, Literal
+
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, PROJECT_ROOT)
+sys.path.insert(0, os.path.join(PROJECT_ROOT, 'src'))
+
 
 RuleStatus = Literal['Pass', 'Triggered']
 Severity = Literal['Info', 'Warning', 'Critical']
@@ -84,7 +91,6 @@ def rule_001_opt_ended_without_sevis_update(student_record: Dict[str, Any]) -> R
         },
     )
 
-#####
 #Risk Level: - RED Description:
 #Enrollment in a new academic program without a recorded SEVIS program extension
 # transfer may indicate misalignment between registration and immigration records. 
@@ -130,7 +136,6 @@ def rule_002_enrollment_without_sevis_program_extension_update(student_record: D
         },
     )   
 
-######
 ### Rule 3: OPT Grace Period Nearing Expiration
 ##Risk Level:** YELLOW
 ##Description:When a student is approaching the end of the OPT grace period without a confirmed SEVIS update, early attention can prevent downstream compliance issues.
@@ -188,7 +193,7 @@ def rule_003_opt_grace_period_nearing_expiration(student_record: Dict[str, Any])
             "sevis_updated": sevis_updated,   
         },
     )
-#####
+
 # Rule 4: Under-Enrollment While on F-1
 # Risk Level: YELLOW Description:F-1 students are generally required to maintain full-time enrollment. 
 #            Under-enrollment without authorization may require review or documentation. 
@@ -356,9 +361,6 @@ def rule_007_no_enrollment_status_and_no_opt_date(student_record: Dict[str, Any]
     )
 
 
-
-
-
 def compute_overall_status(results: list[RuleResult]) -> str:
     for result in results:
         if result.status == "Triggered" and result.severity == "Critical":
@@ -395,7 +397,6 @@ def evaluate_rules(student_record: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-#####
 def print_report(output: Dict[str, Any]) -> None:
     """
     Prints a clean, readable compliance report to the terminal.
@@ -439,7 +440,6 @@ def print_report(output: Dict[str, Any]) -> None:
     print("=" * 55 + "\n")
 
 
-#####
 # Phase 2
 def validate_csv_row(row: Dict[str, str]) -> Dict[str, Any]:
     """
@@ -659,7 +659,6 @@ def extract_features(student_record: Dict[str, Any]) -> Dict[str, float]:
         "r007_flag": r007_flag 
     }
 
-#####
 
 if __name__ == "__main__":
     # Valid row

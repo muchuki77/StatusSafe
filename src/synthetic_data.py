@@ -32,12 +32,12 @@ def days_until_end_of_opt():
 
     return {"chosen_bucket": chosen_bucket, "days": result}
 
-tally = {}
-for i in range(1000):
-    final_result = days_until_end_of_opt()
-    tally[final_result['chosen_bucket']] = tally.get(final_result['chosen_bucket'], 0) + 1
-    #print(f"{final_result['chosen_bucket']} : {final_result['days']} days until end of OPT")
-print(tally)
+# tally = {}
+# for i in range(1000):
+#     final_result = days_until_end_of_opt()
+#     tally[final_result['chosen_bucket']] = tally.get(final_result['chosen_bucket'], 0) + 1
+#     #print(f"{final_result['chosen_bucket']} : {final_result['days']} days until end of OPT")
+# print(tally)
 
 #  write a fuction that generates the opt date as a date based on the days until end of OPT
 def generate_opt_end_date(today_str):
@@ -52,9 +52,9 @@ def generate_opt_end_date(today_str):
             "days": offset_info['days'],
             "opt_end_date": new_date.isoformat()}
 
-for i in range(10):
-    combined_results = generate_opt_end_date("2026-08-25")
-    print(combined_results)
+# for i in range(10):
+#     combined_results = generate_opt_end_date("2026-08-25")
+#     print(combined_results)
 
 # enrollment status generation function
 def generate_enrollment_status():
@@ -66,9 +66,9 @@ def generate_enrollment_status():
 
     return (weighted_choice(enrolment_options, weights=enrolment_weights))
 
-for i in range(10):
-    enrolment_results = generate_enrollment_status()
-    print(enrolment_results)
+# for i in range(10):
+#     enrolment_results = generate_enrollment_status()
+#     print(enrolment_results)
 
 
 # full time 
@@ -81,9 +81,9 @@ def generate_full_time():
 
     return(weighted_choice(fulltime_options, weights=fulltime_weights))
 
-for i in range(10):
-    full_time_results = generate_full_time()
-    print(full_time_results)
+# for i in range(10):
+#     full_time_results = generate_full_time()
+#     print(full_time_results)
 
 # generate synthetic SEVIS updated status; 70% false and 30% true if on OPT AND 70% true and 30% false if not on OPT
 def generate_sevis_updated(is_on_opt):
@@ -97,25 +97,23 @@ def generate_sevis_updated(is_on_opt):
     sevis_options = [False, True]
 
     return weighted_choice(sevis_options, weights=sevis_weights)
-tally = {}
-for i in range(1000):
-    sevis_results = generate_sevis_updated(is_on_opt=True)
-    tally[sevis_results] = tally.get(sevis_results, 0) + 1
-print(tally)
+# tally = {}
+# for i in range(1000):
+#     sevis_results = generate_sevis_updated(is_on_opt=True)
+#     tally[sevis_results] = tally.get(sevis_results, 0) + 1
+# print(tally)
 
-tally_b = {}
-for i in range(1000):
-    sevis_results = generate_sevis_updated(is_on_opt=False)
-    tally_b[sevis_results] = tally_b.get(sevis_results, 0) + 1
-print(tally_b)
+# tally_b = {}
+# for i in range(1000):
+#     sevis_results = generate_sevis_updated(is_on_opt=False)
+#     tally_b[sevis_results] = tally_b.get(sevis_results, 0) + 1
+# print(tally_b)
 
 
 # Student ID generation function
 def generate_student_id(index):
     return f"stu_synth_{index:04d}"
-for i in [1,42,500]:
-    student_id = generate_student_id(i)
-    print(student_id)   
+
 
 # Generate a program start date
 def generate_program_start_date(today_str):
@@ -129,11 +127,55 @@ def generate_program_start_date(today_str):
     return program_start_date.isoformat()   
 
 # print(generate_program_start_date("2026-08-25"))
-for i in range(10):
-    program_start_date = generate_program_start_date("2026-08-25")
-    print(program_start_date)   
+# for i in range(10):
+#     program_start_date = generate_program_start_date("2026-08-25")
+#     print(program_start_date)   
 
+def generate_synthetic_student(index, today_str):
+    """ 
+    Generates a synthetic student record.
+    """
+    # 1. decide OPT presence (weighted_choice, 35/65)
+    bucket_weights = [0.35, 0.65]  # 35% on OPT, 65% not on OPT
+    bucket_options = ["on_opt", "not_on_opt"]
+    chosen_bucket = weighted_choice(bucket_options, weights=bucket_weights)
+    # 2. if on OPT:
+    if chosen_bucket == "on_opt":
+        #enrollment_status = "not_enrolled"  (forced)
+        enrollment_status = "not_enrolled"  # forced
+        #generate day-count + opt_end_date (generate_opt_end_date)
+        opt_info = generate_opt_end_date(today_str)
+        opt_end_date = opt_info["opt_end_date"]
 
+        #sevis_updated = generate_sevis_updated(is_on_opt=True)
+        sevis_updated = generate_sevis_updated(is_on_opt=True)
+    else:
+        #enrollment_status = generate_enrollment_status()  (free 50/50)
+        enrollment_status = generate_enrollment_status()
+        opt_end_date = ""
+        sevis_updated = generate_sevis_updated(is_on_opt=False)
+    # 3.full_time = generate_full_time()
+    full_time = generate_full_time()
+    # 4.program_level = generate_program_level()
+    program_level = weighted_choice(["undergraduate", "graduate"], weights=[0.5, 0.5])
+    # 5.program_start_date = generate_program_start_date(today_str)
+    program_start_date = generate_program_start_date(today_str)
+    # 6.student_id = generate_student_id(index)
+    student_id = generate_student_id(index)
+    # 7.assemble and return the dict
+    return {
+        "student_id": student_id,
+        "today": today_str,
+        "enrollment_status": enrollment_status,
+        "full_time": full_time,
+        "program_level": program_level,
+        "program_start_date": program_start_date,
+        "opt_end_date": opt_end_date,
+        "sevis_updated": sevis_updated}
+
+# for i in range(10):
+#     synthetic_student = generate_synthetic_student(1, "2026-08-25")
+#     print(synthetic_student)
 
 
 
