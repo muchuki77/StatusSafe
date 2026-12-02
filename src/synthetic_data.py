@@ -1,7 +1,10 @@
 # we are writing a function that will generate synthetic data/ fake students for training purposes. 
 import random
 from datetime import date, timedelta
-from rules_engine import parse_iso_date
+from rules_engine import parse_iso_date, process_batch, evaluate_rules
+import pandas as pd
+import csv
+from collections import Counter
 
 def weighted_choice(options, weights):
      """
@@ -173,15 +176,45 @@ def generate_synthetic_student(index, today_str):
         "opt_end_date": opt_end_date,
         "sevis_updated": sevis_updated}
 
-# for i in range(10):
-#     synthetic_student = generate_synthetic_student(1, "2026-08-25")
-#     print(synthetic_student)
+# create a function that generates a list of synthetic students
+batch = [generate_synthetic_student(i, "2026-08-25") for i in range(500)]
+#print(batch[:500])  
+# print the first 500 students  and then write the entire batch to a csv file
+def export_batch_to_csv(batch, filename='synthetic_students.csv'):
+    """
+    Export a batch of synthetic student records to a CSV file.
+    """
+    with open(filename, mode='w', newline='') as file:
+        writer = csv.DictWriter(file, fieldnames=batch[0].keys())
+        writer.writeheader()
+        writer.writerows(batch)
+export_batch_to_csv(batch, filename='synthetic_students.csv')
 
+# write a fubction that converts  the True/False 
+with open('synthetic_students.csv', 'r') as f: 
+    reader = csv.DictReader(f)
+    rows = list(reader)
+    
+output = process_batch(rows)
+print(output["summary"])
+    
+# tally per rule trigger counts
+rule_trigger_counts = Counter()
+for row in rows:
+    result = evaluate_rules(row)
+    for rule in result["rule_results"]:
+        if rule["status"] == "Triggered":
+            rule_trigger_counts[rule["rule_id"]] += 1
+print(rule_trigger_counts)
 
 
 
 
     
+
+
+
+
 
 
 
