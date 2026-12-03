@@ -6,6 +6,9 @@ import pandas as pd
 import csv
 from collections import Counter
 
+# Set seed for reproducibility
+random.seed(42)  # Set a seed for reproducibility
+
 def weighted_choice(options, weights):
      """
      pick one from a list,  respecting given weights.
@@ -20,8 +23,7 @@ def days_until_end_of_opt():
     Generate synthetic data for days until end of OPT.
     """
     bucket_options = ["grace_period_exceeded", "expired", "within_grace_period", "safe"]
-    bucket_weights = [0.25, 0.2, 0.35, 0.2] # because we want the model to learn how to identify expired and within grace period students more than safe students
-
+    bucket_weights = [0.4, 0.1, 0.35, 0.15] # weights for each bucket
     chosen_bucket = weighted_choice(bucket_options, bucket_weights)
 
     if chosen_bucket == "grace_period_exceeded":
@@ -196,7 +198,7 @@ with open('synthetic_students.csv', 'r') as f:
     rows = list(reader)
     
 output = process_batch(rows)
-print(output["summary"])
+#print(output["summary"])
     
 # tally per rule trigger counts
 rule_trigger_counts = Counter()
@@ -208,9 +210,43 @@ for row in rows:
 print(rule_trigger_counts)
 
 
+# shuffle the batch and write to a new csv file
+random.shuffle(batch)
+export_batch_to_csv(batch, filename='synthetic_students_shuffled.csv')
+
+# split the data into training and testing sets (80/20 split) and write to separate csv files
+split_index = int(len(batch) * 0.8)
+train_set = batch[:split_index]
+test_set = batch[split_index:]
+export_batch_to_csv(train_set, filename='synthetic_students_train.csv')
+export_batch_to_csv(test_set, filename='synthetic_students_test.csv')   
+print(f"Training set size: {len(train_set)}, Testing set size: {len(test_set)}")
+
+# tally per rule trigger counts for training and testing sets
+train_rule_trigger_counts = Counter()
+test_rule_trigger_counts = Counter()        
+for row in train_set:
+    result = evaluate_rules(row)
+    for rule in result["rule_results"]:
+        if rule["status"] == "Triggered":
+            train_rule_trigger_counts[rule["rule_id"]] += 1
+for row in test_set:
+    result = evaluate_rules(row)
+    for rule in result["rule_results"]:
+        if rule["status"] == "Triggered":
+            test_rule_trigger_counts[rule["rule_id"]] += 1
+print("Training set rule trigger counts:", train_rule_trigger_counts)
+print("Testing set rule trigger counts:", test_rule_trigger_counts) 
 
 
-    
+# run process batch on the training set and print the summary
+train_output = process_batch(train_set)
+print("TRAIN:", train_output["summary"])
+test_output = process_batch(test_set)
+print("TEST:", test_output["summary"])
+      
+      
+      
 
 
 
