@@ -1,0 +1,37 @@
+# StatusSafe — Session Log
+
+A dated, chronological journal of what happened each working session: what was tried, what broke, what was decided and why including the messier detail that doesn't belong in `StatusSafe_Phase4_Plan.md` (which stays organized by topic and reflects current state, not history).
+
+**Convention:** newest entry at the top. Each entry: date, a one-line summary, then bullets for what happened/decided. Commit this file alongside the code changes it describes.
+
+## 2026-12-02 — Bucket reweighting, reproducibility bug, generator assembly verified
+
+- Finished `generate_synthetic_student()` — assembled every field generator in the correct dependency order (OPT presence → forces/frees `enrollment_status` → day-count bucket if on OPT → `opt_end_date` → `sevis_updated` weighted by OPT status → independent fields → `student_id`).
+- Built `tests/test_synthetic_data.py`: 80 passing checks across 10 students, covering field validity and — critically — the OPT/enrollment dependency rule itself, not just individual field shapes.
+- Hit and fixed a circular import: `generate_synthetic_student` had accidentally been pasted into `rules_engine.py` instead of `synthetic_data.py`. Re-confirmed the rule: `rules_engine.py` must never import from `synthetic_data.py` — the dependency only runs one direction.
+- Hit and fixed a recurring tabs/spaces indentation bug across several edits — eventually solved reliably with the editor's "Format Document" rather than hand-retyping indentation.
+- Generated first real 500-student batch, exported to CSV, ran through `evaluate_rules` via `process_batch`.
+- Performed an 80/20 train/test split — then caught a real bug: **no fixed random seed**, so every run silently regenerated a different batch, making any run-to-run comparison meaningless. Fixed with `random.seed(42)` placed before batch generation (not just before the shuffle). Confirmed reproducible: two full runs now produce identical output.
+- Diagnosed R006 under-representation: only 31/500 triggers with the original bucket weights, and an unlucky split once put just 3 in the test set. Traced why stratified splitting alone couldn't fix this (it only redistributes existing examples — it can't manufacture more). Reweighted the OPT day-count buckets instead:
+  - `grace_period_exceeded`: 25% → 40%
+  - `expired`: 20% → 10% (reasoned: most students resolve OPT before true expiry)
+  - `safe`: 20% → 15%
+  - `within_grace_period`: unchanged at 35%
+  - Result: R006 triggers now 61/500 (nearly double), with train/test proportions nearly identical (12.25% vs 12%).
+- Open, deliberately deferred: `enrollment_status`'s flat 50/50 for non-OPT students yields R007 at ~32-34% of the dataset. Decided to leave as-is and revisit only if evaluation later shows it's actually a problem, rather than guess upfront.
+- Next session: decide final label format (binary vs 3-class, now that 7 rules feed `overall_status`), then run `extract_features` across the full train/test split.
+
+---
+
+## Earlier sessions (summarized)
+
+- **R001–R005** built, hand-traced, and tested (rules engine foundation, originally Phase 1-2 work).
+- **R005 bug found and fixed**: inverted message logic meant a non-compliant student could be reported as "fully compliant"; `evaluate_rules` restructured so R001–R004 run first and R005 checks their results.
+- **`extract_features()` built**: 6 numeric features, including `opt_days_masked` (an engineered interaction feature, discovered necessary after deriving the logistic regression gradient update by hand and proving a plain weighted sum can't represent an AND relationship between independent features).
+- **Logistic regression update rule derived from scratch**, by hand, confirmed to match the textbook's Algorithm 4 exactly (reference PDF: `Logistic_Regression_Update_Rule_Derivation.pdf`).
+- **R006 and R007 designed and built**, closing a real gap: a `not_enrolled` student with no OPT ever recorded was silently passing as "fully compliant" under R001–R005 — traced directly from the user's own lived experience with this exact situation.
+  - R006 ("Post-OPT grace period exceeded"): triggers past day 61 of the grace period — independently validated against real SEVP documentation stating SEVIS auto-completes a record on exactly day 61.
+  - R007 ("Not enrolled, no OPT record at all"): required its own interaction feature (`r007_flag`), confirmed via the same toy-weights exercise that an AND condition can't be learned reliably from two independent features alone.
+  - Severity question for R002/R004 (do they need the same interaction-feature treatment?) resolved: no — judged their real-world risk stacks additively, unlike R007's "neither signal present" cliff.
+- **Synthetic data generator built piece by piece**: `weighted_choice` helper, OPT day-count bucket sampling, `generate_opt_end_date`, `generate_enrollment_status`, `generate_full_time`, `generate_sevis_updated` (OPT-dependent weighting), `generate_program_level`, `generate_program_start_date`, `generate_student_id` — each individually verified by hand before being trusted.
+- **Deadline set**: finish Phase 4 (not Phase 5/trajectories — explicitly cut from scope) by Dec 31, with a Dec 21 checkpoint and a pre-decided fallback order if behind.
